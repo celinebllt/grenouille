@@ -116,7 +116,7 @@
   </div>
 </div>
 
-<div id="pied">Heure de la carte : <span id="heureCarte">–</span></div>
+<div id="pied">Heure de la carte : <span id="heureCarte">–</span> · version 2</div>
 <div id="message"></div>
 
 <script>
@@ -242,23 +242,50 @@ async function connecter() {
       });
       appareil.addEventListener('gattserverdisconnected', deconnectee);
     }
-    statut('Connexion…');
-    const serveur = await appareil.gatt.connect();
-    const service = await serveur.getPrimaryService(SERVICE);
-    chCommande = await service.getCharacteristic(COMMANDE);
-    chEtat = await service.getCharacteristic(ETAT);
-    statut('Connectée à la grenouille', true);
-    await envoyer(heureLocale());          // met la carte à l'heure à chaque connexion
-    clearInterval(minuterie);
-    minuterie = setInterval(lireEtat, 1000);
-    lireEtat();
   } catch (e) {
-    if (e.name !== 'NotFoundError') message('Connexion impossible : ' + e.message);
+    if (e.name !== 'NotFoundError') message('Recherche impossible : ' + e.message);
     statut('Pas connectée');
+    return;
   }
+  // Sur Android, la 1re connexion est souvent coupée tout de suite : on réessaie (jusqu'à 5 fois)
+  enConnexion = true;
+  let erreur = null;
+  for (let essai = 1; essai <= 5; essai++) {
+    const etape = ['connexion', 'service', 'caractéristiques'];
+    let n = 0;
+    try {
+      statut(`Connexion… (essai ${essai}/5)`);
+      const serveur = await appareil.gatt.connect();
+      await pause(700);                       // laisser Android finir de découvrir les services
+      n = 1;
+      const service = await serveur.getPrimaryService(SERVICE);
+      n = 2;
+      chCommande = await service.getCharacteristic(COMMANDE);
+      chEtat = await service.getCharacteristic(ETAT);
+      enConnexion = false;
+      statut('Connectée à la grenouille', true);
+      await envoyer(heureLocale());          // met la carte à l'heure à chaque connexion
+      clearInterval(minuterie);
+      minuterie = setInterval(lireEtat, 1000);
+      lireEtat();
+      return;
+    } catch (e) {
+      erreur = `${etape[n]} : ${e.message}`;
+      try { appareil.gatt.disconnect(); } catch (_) {}
+      await pause(1200);
+    }
+  }
+  enConnexion = false;
+  message('Connexion impossible (' + erreur + ')');
+  statut('Pas connectée — réessaie');
+  $('btnConnecter').textContent = 'Réessayer';
 }
 
+let enConnexion = false;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
 function deconnectee() {
+  if (enConnexion) return;                 // coupure pendant un essai : la boucle s'en occupe
   chCommande = chEtat = null;
   clearInterval(minuterie);
   statut('Déconnectée — touche pour reconnecter');
