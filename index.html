@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a1d">
+<title>Grenouille Timer</title>
+<style>
+  :root {
+    --fond: #0f2a1d; --carte: #173b2a; --carte2: #1e4a35; --texte: #eef6ef; --doux: #a9c7b3;
+    --vert: #5fd17a; --rouge: #ff6b5b; --orange: #ffb347; --bleu: #6cc4ff; --biscuit: #d9a05b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background: var(--fond);
+         color: var(--texte); padding: 16px 14px 40px; max-width: 520px; margin-inline: auto; }
+  h1 { font-size: 1.35rem; margin: 4px 0 12px; display: flex; align-items: center; gap: 10px; }
+  h2 { font-size: .95rem; color: var(--doux); font-weight: 600; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .05em; }
+  .carte { background: var(--carte); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+  button { font: inherit; border: 0; border-radius: 14px; padding: 12px 14px; background: var(--carte2);
+           color: var(--texte); cursor: pointer; font-weight: 600; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .4; }
+  .principal { background: var(--vert); color: #0b2316; }
+  .rangee { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rangee > button { flex: 1; min-width: 0; }
+  #connexion { display: flex; align-items: center; gap: 12px; }
+  #pastille { width: 12px; height: 12px; border-radius: 50%; background: var(--rouge); flex: none; }
+  #pastille.ok { background: var(--vert); }
+  #statut { flex: 1; color: var(--doux); }
+  #temps { font-size: 3.6rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 4px 0; }
+  #etatTimer { text-align: center; color: var(--doux); margin-bottom: 12px; min-height: 1.2em; }
+  #reglage { margin-bottom: 12px; }
+  input[type=range] { width: 100%; accent-color: var(--vert); height: 32px; }
+  .jauge { margin: 8px 0; }
+  .jauge .nom { display: flex; justify-content: space-between; font-size: .9rem; color: var(--doux); margin-bottom: 4px; }
+  .jauge .barre { height: 12px; border-radius: 6px; background: #0b2316; overflow: hidden; }
+  .jauge .rempli { height: 100%; border-radius: 6px; transition: width .4s; }
+  #cookies { font-size: 1.1rem; margin-bottom: 8px; }
+  .grille { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+  .grille button small { display: block; font-weight: 400; color: var(--doux); font-size: .8rem; }
+  #objectifLigne { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 6px 0 12px; }
+  #objectifLigne button { width: 48px; height: 48px; border-radius: 50%; font-size: 1.5rem; padding: 0; }
+  #sessions { font-size: 2.4rem; font-weight: 700; min-width: 110px; text-align: center; }
+  #sessions small { display: block; font-size: .85rem; font-weight: 400; color: var(--doux); }
+  .chiffres { display: flex; justify-content: space-around; text-align: center; margin-bottom: 14px; }
+  .chiffres b { display: block; font-size: 1.4rem; }
+  .chiffres span { color: var(--doux); font-size: .85rem; }
+  #barres { display: flex; align-items: flex-end; gap: 6px; height: 110px; }
+  #barres .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+  #barres .b { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--carte2); min-height: 3px; }
+  #barres .b.atteint { background: var(--vert); }
+  #barres .n { font-size: .75rem; color: var(--doux); }
+  #barres .j { font-size: .8rem; color: var(--doux); }
+  #barres .col.auj .j { color: var(--texte); font-weight: 700; }
+  #message { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px);
+             background: var(--orange); color: #2a1a00; padding: 12px 18px; border-radius: 14px; font-weight: 600;
+             transition: transform .3s; max-width: 90vw; text-align: center; }
+  #message.visible { transform: translateX(-50%) translateY(0); }
+  #pied { color: var(--doux); font-size: .8rem; text-align: center; margin-top: 18px; }
+  .cache { display: none !important; }
+  #aide { color: var(--doux); font-size: .9rem; line-height: 1.4; }
+</style>
+</head>
+<body>
+<h1><span aria-hidden="true">🐸</span> Grenouille Timer</h1>
+
+<div class="carte" id="connexion">
+  <div id="pastille"></div>
+  <div id="statut">Pas connectée</div>
+  <button class="principal" id="btnConnecter">Se connecter</button>
+</div>
+<p id="aide" class="cache"></p>
+
+<div id="tout">
+  <div class="carte">
+    <h2>Timer</h2>
+    <div id="temps">--:--</div>
+    <div id="etatTimer"></div>
+    <div id="reglage">
+      <input type="range" id="duree" min="1" max="60" step="1" value="25" aria-label="Durée en minutes">
+    </div>
+    <div class="rangee">
+      <button class="principal" id="btnLancer">Lancer</button>
+      <button id="btnPlus5">+5 min</button>
+      <button id="btnArret">Arrêter</button>
+    </div>
+  </div>
+
+  <div class="carte">
+    <h2>La grenouille</h2>
+    <div id="cookies">🍪 <b id="nbCookies">–</b> cookies</div>
+    <div class="jauge"><div class="nom"><span>🍴 Faim</span><span id="tFaim"></span></div><div class="barre"><div class="rempli" id="gFaim"></div></div></div>
+    <div class="jauge"><div class="nom"><span>💗 Joie</span><span id="tJoie"></span></div><div class="barre"><div class="rempli" id="gJoie"></div></div></div>
+    <div class="grille">
+      <button data-cmd="manger">🍪 Manger<small>1 cookie</small></button>
+      <button data-cmd="cadeau">🎁 Cadeau<small>3 cookies</small></button>
+      <button data-cmd="pluie">🌧️ Pluie<small>1 fois par heure</small></button>
+      <button data-cmd="caresse">🤚 Caresse<small>gratuit</small></button>
+    </div>
+  </div>
+
+  <div class="carte">
+    <h2>Aujourd'hui</h2>
+    <div id="objectifLigne">
+      <button id="objMoins" aria-label="Objectif moins un">−</button>
+      <div id="sessions">–<small>sessions</small></div>
+      <button id="objPlus" aria-label="Objectif plus un">+</button>
+    </div>
+    <div class="chiffres">
+      <div><b id="minutes">–</b><span>minutes</span></div>
+      <div><b id="verres">–</b><span>verres d'eau</span></div>
+      <div><b id="batterie">–</b><span>batterie</span></div>
+    </div>
+    <h2>7 derniers jours</h2>
+    <div id="barres"></div>
+  </div>
+</div>
+
+<div id="pied">Heure de la carte : <span id="heureCarte">–</span></div>
+<div id="message"></div>
+
+<script>
+const SERVICE  = '8f6a1000-5b3c-4e2a-9d1f-6a2b7c3d4e50';
+const COMMANDE = '8f6a1001-5b3c-4e2a-9d1f-6a2b7c3d4e50';
+const ETAT     = '8f6a1002-5b3c-4e2a-9d1f-6a2b7c3d4e50';
+const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const $ = id => document.getElementById(id);
+
+let appareil = null, chCommande = null, chEtat = null, minuterie = null;
+let file = Promise.resolve();          // le Bluetooth n'aime pas deux opérations à la fois
+let dernierMsg = null, etat = null, dureeTouchee = 0;
+const demo = new URLSearchParams(location.search).has('demo');
+
+function enFile(f) { file = file.then(f, f); return file; }
+
+function statut(texte, ok) {
+  $('statut').textContent = texte;
+  $('pastille').classList.toggle('ok', !!ok);
+  $('btnConnecter').classList.toggle('cache', !!ok);
+}
+
+function message(t) {
+  const m = $('message');
+  m.textContent = t;
+  m.classList.add('visible');
+  clearTimeout(m._t);
+  m._t = setTimeout(() => m.classList.remove('visible'), 2600);
+}
+
+function heureLocale() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `T${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+async function envoyer(cmd) {
+  if (demo) { demoCommande(cmd); return; }
+  if (!chCommande) { message('Pas connectée à la carte'); return; }
+  await enFile(() => chCommande.writeValue(new TextEncoder().encode(cmd)));
+  setTimeout(lireEtat, 250);
+}
+
+async function lireEtat() {
+  if (demo) { afficher(demoEtat()); return; }
+  if (!chEtat) return;
+  try {
+    const v = await enFile(() => chEtat.readValue());
+    afficher(new TextDecoder().decode(v));
+  } catch (e) { /* déconnectée : l'événement s'en occupe */ }
+}
+
+function decoder(t) {
+  const o = {};
+  for (const morceau of t.split(';')) {
+    const i = morceau.indexOf('=');
+    if (i > 0) o[morceau.slice(0, i)] = morceau.slice(i + 1);
+  }
+  return o;
+}
+
+function mmss(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+function couleurJauge(v) { return v < 25 ? 'var(--rouge)' : v < 50 ? 'var(--orange)' : 'var(--vert)'; }
+
+function afficher(texte) {
+  const o = decoder(texte);
+  etat = o;
+  const e = +o.e, reste = +o.r, m = +o.m;
+  // Timer : 0 réglage, 1 décompte, 2 pause, 3 terminé
+  const enCours = e === 1 || e === 2;
+  $('reglage').classList.toggle('cache', e !== 0);
+  if (Date.now() - dureeTouchee > 1500) $('duree').value = m;
+  $('temps').textContent = enCours ? mmss(reste) : e === 3 ? 'Terminé !' : `${$('duree').value}:00`;
+  $('etatTimer').textContent = ['Choisis la durée', 'Concentration… 🐸💻', 'En pause 💤', 'Bravo ! Touche « Fin » pour revenir'][e] || '';
+  $('btnLancer').textContent = e === 1 ? 'Pause' : e === 2 ? 'Reprendre' : e === 3 ? 'Fin' : 'Lancer';
+  $('btnArret').disabled = !enCours;
+  $('btnPlus5').disabled = e === 0 && m >= 60;
+
+  $('nbCookies').textContent = o.c;
+  for (const [id, v] of [['Faim', +o.f], ['Joie', +o.j]]) {
+    $('g' + id).style.width = v + '%';
+    $('g' + id).style.background = couleurJauge(v);
+    $('t' + id).textContent = v + ' / 100';
+  }
+  document.querySelectorAll('[data-cmd]').forEach(b => b.disabled = e === 1);
+
+  const s = (o.s || '').split(',').map(Number), mn = (o.mn || '').split(',').map(Number),
+        v = (o.v || '').split(',').map(Number), obj = +o.o;
+  $('sessions').innerHTML = `${s[0]} / ${obj}<small>${s[0] >= obj ? 'objectif atteint ! 🎉' : 'sessions'}</small>`;
+  $('minutes').textContent = mn[0];
+  $('verres').textContent = v[0];
+  const b = +o.b;
+  $('batterie').textContent = b < 0 ? 'secteur' : `${b} %${o.bc === '1' ? ' ⚡' : ''}`;
+  $('heureCarte').textContent = o.hr || '–';
+
+  const max = Math.max(obj, ...s, 1), js = +o.js;
+  $('barres').innerHTML = '';
+  for (let i = 6; i >= 0; i--) {
+    const col = document.createElement('div');
+    col.className = 'col' + (i === 0 ? ' auj' : '');
+    col.innerHTML = `<span class="n">${s[i] || ''}</span><div class="b${s[i] >= obj ? ' atteint' : ''}" style="height:${(s[i] / max) * 80}%"></div><span class="j">${JOURS[(js - i + 7) % 7]}</span>`;
+    $('barres').appendChild(col);
+  }
+
+  // Petit message de la carte (« elle se concentre », « pas assez de cookies »…)
+  const [num, ...texteMsg] = (o.msg || '0|').split('|');
+  if (dernierMsg !== null && num !== dernierMsg && texteMsg.join('|')) message(texteMsg.join('|'));
+  dernierMsg = num;
+}
+
+async function connecter() {
+  if (!navigator.bluetooth) {
+    $('aide').classList.remove('cache');
+    $('aide').textContent = "Ce navigateur ne sait pas faire de Bluetooth. Ouvre cette page avec Chrome sur Android " +
+      "(et vérifie que le Bluetooth et la localisation du téléphone sont activés).";
+    return;
+  }
+  try {
+    if (!appareil) {
+      appareil = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [SERVICE] }, { namePrefix: 'Grenouille' }],
+        optionalServices: [SERVICE],
+      });
+      appareil.addEventListener('gattserverdisconnected', deconnectee);
+    }
+    statut('Connexion…');
+    const serveur = await appareil.gatt.connect();
+    const service = await serveur.getPrimaryService(SERVICE);
+    chCommande = await service.getCharacteristic(COMMANDE);
+    chEtat = await service.getCharacteristic(ETAT);
+    statut('Connectée à la grenouille', true);
+    await envoyer(heureLocale());          // met la carte à l'heure à chaque connexion
+    clearInterval(minuterie);
+    minuterie = setInterval(lireEtat, 1000);
+    lireEtat();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') message('Connexion impossible : ' + e.message);
+    statut('Pas connectée');
+  }
+}
+
+function deconnectee() {
+  chCommande = chEtat = null;
+  clearInterval(minuterie);
+  statut('Déconnectée — touche pour reconnecter');
+  $('btnConnecter').textContent = 'Reconnecter';
+}
+
+$('btnConnecter').onclick = connecter;
+$('btnLancer').onclick = () => envoyer(etat && +etat.e === 3 ? 'fin' : 'lancer');
+$('btnPlus5').onclick = () => envoyer('plus5');
+$('btnArret').onclick = () => { if (confirm('Arrêter le timer ? Les minutes déjà faites comptent.')) envoyer('arret'); };
+$('duree').oninput = () => { dureeTouchee = Date.now(); $('temps').textContent = `${$('duree').value}:00`; };
+$('duree').onchange = () => { dureeTouchee = Date.now(); envoyer('duree ' + $('duree').value); };
+$('objMoins').onclick = () => etat && envoyer('objectif ' + Math.max(1, +etat.o - 1));
+$('objPlus').onclick = () => etat && envoyer('objectif ' + Math.min(12, +etat.o + 1));
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => envoyer(b.dataset.cmd));
+
+// ---------- Mode démo (?demo dans l'adresse) : pour voir la page sans la carte ----------
+const D = { e: 0, r: 0, m: 25, c: 7, f: 62, j: 81, o: 4, s: [2, 4, 1, 0, 5, 3, 4], mn: [50, 100, 25, 0, 125, 75, 100], v: [3, 5, 2, 0, 4, 6, 5], n: 0, msg: '' };
+function demoEtat() {
+  const d = new Date();
+  return `e=${D.e};r=${D.r};d=1500;m=${D.m};c=${D.c};f=${D.f};j=${D.j};o=${D.o};b=78;bc=1;son=1;` +
+         `hr=${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')};js=${(d.getDay() + 6) % 7};` +
+         `s=${D.s};mn=${D.mn};v=${D.v};msg=${D.n}|${D.msg}`;
+}
+function demoCommande(c) {
+  const dit = t => { D.n++; D.msg = t; };
+  if (c === 'lancer') { if (D.e === 0) { D.e = 1; D.r = D.m * 60; } else D.e = D.e === 1 ? 2 : 1; }
+  else if (c === 'arret' || c === 'fin') D.e = 0;
+  else if (c === 'plus5') { if (D.e) D.r = Math.min(D.r + 300, 3600); else D.m = Math.min(60, D.m + 5); }
+  else if (c.startsWith('duree ')) D.m = +c.slice(6);
+  else if (c.startsWith('objectif ')) D.o = +c.slice(9);
+  else if (D.e === 1) dit('Elle se concentre : après le timer !');
+  else if (c === 'manger') { if (D.c < 1) dit('Pas assez de cookies'); else { D.c--; D.f = Math.min(100, D.f + 25); } }
+  else if (c === 'cadeau') { if (D.c < 3) dit('Pas assez de cookies'); else { D.c -= 3; D.j = Math.min(100, D.j + 35); } }
+  else if (c === 'pluie' || c === 'caresse') D.j = Math.min(100, D.j + 4);
+  afficher(demoEtat());
+}
+if (demo) {
+  statut('Mode démo (sans carte)', true);
+  setInterval(() => { if (D.e === 1 && D.r > 0) D.r--; afficher(demoEtat()); }, 1000);
+  afficher(demoEtat());
+}
+</script>
+</body>
+</html>
